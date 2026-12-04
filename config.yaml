@@ -116,6 +116,28 @@ codex:
     - goals
   extra_args: []
 
+# --- Claude Code CLI (second cloud writer) ----------------------------------------------------
+# Runs `claude -p` with no tools (--tools ""), --restricted, no MCP servers, no settings files,
+# no session persistence, in an empty temp directory with a scrubbed environment. Output is
+# schema-validated (--json-schema). Same redaction and validation as Codex.
+claude_code:
+  enabled: true
+  binary: claude
+  model: sonnet            # alias for the latest Sonnet; null = your Claude Code default
+  effort: low              # low|medium|high|xhigh|max (null = CLI default)
+  daily_call_limit: 20     # hard cap on billable calls per day (cached hits are free)
+  max_budget_usd: 0.25     # per-call spending cap enforced by the CLI
+  timeout_s: 300.0
+  retry_on_invalid_output: 1   # never retried on usage-limit errors
+  max_prompt_chars: 9000
+  extra_args: []
+
+# --- Cloud writer order ----------------------------------------------------------------------
+# Tried in order; a provider that is disabled, over its daily cap, or usage-limited is skipped
+# until it resets (e.g. Codex hits its limit -> Claude Code takes over).
+cloud:
+  order: [codex, claude_code]
+
 # --- Telegram -------------------------------------------------------------------------------
 # The bot token is in .env (TELEGRAM_BOT_TOKEN). Only this one user id may control the bot;
 # TELEGRAM_AUTHORIZED_USER_ID in .env overrides this value.

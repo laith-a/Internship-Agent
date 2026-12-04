@@ -117,28 +117,46 @@ def parse_reset_time(text: str, ts: float | None = None) -> float:
 
 
 class CodexWriter:
-    """core.interfaces.CloudWriter over ``codex exec``."""
+    """core.interfaces.CloudWriter over ``codex exec``.
+
+    Subclasses (agents/claude_code.py) override: ``provider``, ``argv``/``_exec_once`` and ``_limit_reset``.
+    """
+
+    provider = "codex"
 
     def __init__(self, settings: Settings, db: Database, profile: Any | None = None, *,
                  sensitive_values: list[str] | None = None):
         self.settings = settings
-        self.c = settings.codex
+        self.c = self._settings_section(settings)
         self.db = db
+        self.last_call_failed = False  # True when the last request failed (not when the model chose needs_human)
         self.profile = profile
         self._sensitive = list(sensitive_values or [])
         if profile is not None and hasattr(profile, "sensitive_values"):
             self._sensitive += profile.sensitive_values()
 
+    @staticmethod
+    def _settings_section(settings: Settings) -> Any:
+        return settings.codex
+
+    @property
+    def disabled_key(self) -> str:
+        return DISABLED_KEY if self.provider == "codex" else f"{self.provider}_disabled_until"
+
+    def _limit_reset(self, text: str) -> float | None:
+        """Usage-limit detection: the time the provider may be used again, or None if this is not a limit error."""
+        return parse_reset_time(text) if USAGE_LIMIT_RE.search(text) else None
+
     # ------------------------------------------------------------------ availability
     def disabled_until(self) -> float:
-        raw = self.db.kv_get(DISABLED_KEY)
+        raw = self.db.kv_get(self.disabled_key)
         try:
             return float(raw) if raw else 0.0
         except ValueError:
             return 0.0
 
     def calls_today(self) -> int:
-        return self.db.usage_count("codex", start_of_day())
+        return self.db.usage_count(self.provider, start_of_day())
 
     def available(self) -> bool:
         if not self.c.enabled:
@@ -193,7 +211,7 @@ class CodexWriter:
 
     def _record(self, purpose: str, job_id: int | None, prompt: str, output: str, t0: float, ok: bool,
                 error: str | None = None, cached: bool = False) -> None:
-        self.db.record_usage(provider="codex", model=self.c.model, purpose=purpose, job_id=job_id,
+        self.db.record_usage(provider=self.provider, model=self.c.model, purpose=purpose, job_id=job_id,
                              prompt_chars=len(prompt), output_chars=len(output),
                              duration_ms=int((time.monotonic() - t0) * 1000), success=ok, cached=cached, error=error)
 
@@ -226,6 +244,7 @@ class CodexWriter:
 
     async def _run(self, purpose: str, prompt: str, schema: dict[str, Any], model: type[BaseModel],
                    job_id: int | None, check: Callable[[BaseModel], str | None] | None = None) -> BaseModel | None:
+        self.last_call_failed = True  # cleared only on a validated result
         if not self.available():
             return None
         safe = self._redact(prompt)
@@ -248,12 +267,12 @@ class CodexWriter:
                 return None
             if code != 0:
                 text = f"{se}\n{so}"
-                if USAGE_LIMIT_RE.search(text):
-                    until = parse_reset_time(text)
-                    self.db.kv_set(DISABLED_KEY, str(until))
-                    self.db.log_event(None, "codex_disabled", f"usage limit; disabled until {datetime.fromtimestamp(until):%Y-%m-%d %H:%M}")
+                until = self._limit_reset(text)
+                if until is not None:
+                    self.db.kv_set(self.disabled_key, str(until))
+                    self.db.log_event(None, f"{self.provider}_disabled", f"usage limit; disabled until {datetime.fromtimestamp(until):%Y-%m-%d %H:%M}")
                     self._record(purpose, job_id, safe, "", t0, False, "usage limit")
-                    log.warning("codex usage limit hit; disabled until %s", datetime.fromtimestamp(until))
+                    log.warning("%s usage limit hit; disabled until %s", self.provider, datetime.fromtimestamp(until))
                     return None  # never retried
                 self._record(purpose, job_id, safe, "", t0, False, f"exit {code}: {se.strip()[-300:]}")
                 return None
@@ -264,6 +283,7 @@ class CodexWriter:
                 problem = f"invalid output: {str(e).splitlines()[0][:200]}"
             if problem is None:
                 self._record(purpose, job_id, safe, out or "", t0, True)
+                self.last_call_failed = False
                 return parsed
             self._record(purpose, job_id, safe, out or "", t0, False, problem)
             log.info("codex output rejected (%s); attempt %d/%d", problem, attempt + 1, attempts)
@@ -332,6 +352,7 @@ class CodexWriter:
         hit = self.db.cache_get(key, max_age_s=90 * 86400)
         if hit:
             self._record("cover_letter", job_id, "", hit, time.monotonic(), True, cached=True)
+            self.last_call_failed = False
             return hit
         u = Untrusted()
         head = ("Write a cover letter body for an internship application.\n"

@@ -112,6 +112,27 @@ class CodexSettings(BaseModel):
     extra_args: list[str] = Field(default_factory=list)
 
 
+class ClaudeCodeSettings(BaseModel):
+    """Claude Code CLI (`claude -p`) as a cloud writer: no tools, restricted mode, empty working dir."""
+
+    enabled: bool = True
+    binary: str = "claude"
+    model: str | None = "sonnet"  # alias for the latest Sonnet; writing quality at moderate cost
+    effort: str | None = "low"  # low|medium|high|xhigh|max; short screening answers need little thinking
+    daily_call_limit: int = 20
+    max_budget_usd: float = 0.25  # hard cap per call (enforced by the CLI)
+    timeout_s: float = 300.0
+    retry_on_invalid_output: int = 1  # never retried on usage limits
+    max_prompt_chars: int = 9_000
+    extra_args: list[str] = Field(default_factory=list)
+
+
+class CloudSettings(BaseModel):
+    # Providers tried in order for complex answers and cover letters. A provider that is disabled,
+    # over its daily limit, or usage-limited is skipped until it resets.
+    order: list[Literal["codex", "claude_code"]] = Field(default_factory=lambda: ["codex", "claude_code"])
+
+
 class TelegramSettings(BaseModel):
     enabled: bool = True
     authorized_user_id: int = 0
@@ -182,6 +203,8 @@ class Settings(BaseModel):
     browser: BrowserSettings = Field(default_factory=BrowserSettings)
     local_llm: LocalLLMSettings = Field(default_factory=LocalLLMSettings)
     codex: CodexSettings = Field(default_factory=CodexSettings)
+    claude_code: ClaudeCodeSettings = Field(default_factory=ClaudeCodeSettings)
+    cloud: CloudSettings = Field(default_factory=CloudSettings)
     telegram: TelegramSettings = Field(default_factory=TelegramSettings)
     sources: SourceSettings = Field(default_factory=SourceSettings)
     targeting: TargetingSettings = Field(default_factory=TargetingSettings)

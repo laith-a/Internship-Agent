@@ -23,6 +23,7 @@ from services.database import Database
 
 LOCAL_PROVIDERS = ("mlx", "ollama")
 CODEX_PROVIDERS = ("codex",)
+CLAUDE_PROVIDERS = ("claude_code",)
 SUCCESS_RUN_OUTCOMES = ("submitted", "dry_run", "dry_run_complete")
 FAILURE_RUN_OUTCOMES = ("failed", "retry", "error", "timeout", "browser_closed", "network_down")
 # Runs that never reached an application form do not count as attempts.
@@ -168,6 +169,7 @@ def daily_summary(db: Database, date: str | date_cls | datetime | None = None, *
     codex = _usage(db, CODEX_PROVIDERS, start, end)
     codex["daily_limit"] = codex_daily_limit
     codex["remaining"] = max(0, codex_daily_limit - codex.get("calls", 0))
+    claude = _usage(db, CLAUDE_PROVIDERS, start, end)
 
     return {
         "date": day.isoformat(),
@@ -193,6 +195,7 @@ def daily_summary(db: Database, date: str | date_cls | datetime | None = None, *
         "queued": int(current.get("queued", 0)) + int(current.get("approved", 0)),
         "local_llm": _local_usage(db, start, end),
         "codex": codex,
+        "claude_code": claude,
         "top_failures": _failure_reasons(db, start, end, failed_jobs),
     }
 
@@ -238,6 +241,10 @@ def format_summary(d: dict[str, Any]) -> str:
         f"Codex: {cx['calls']}/{cx['daily_limit']} calls, {cx['cached']} cached hits"
         + (f", {cx['failures']} failed" if cx.get("failures") else ""),
     ]
+    cc = d.get("claude_code") or {}
+    if cc.get("calls") or cc.get("cached") or cc.get("failures"):
+        lines.append(f"Claude Code: {cc.get('calls', 0)} calls, {cc.get('cached', 0)} cached hits"
+                     + (f", {cc['failures']} failed" if cc.get("failures") else ""))
     if d["top_failures"]:
         lines += ["", "Top failure reasons:"]
         lines += [f"  {n}x {reason}" for reason, n in d["top_failures"]]
@@ -265,6 +272,7 @@ def stats(db: Database, days: int = 7, *, codex_daily_limit: int = DEFAULT_CODEX
     totals["median_minutes"] = round(statistics.median(minutes), 1) if minutes else None
     totals["local_llm"] = _local_usage(db, start, end)
     totals["codex"] = _usage(db, CODEX_PROVIDERS, start, end)
+    totals["claude_code"] = _usage(db, CLAUDE_PROVIDERS, start, end)
     reasons: Counter[str] = Counter()
     for d in per_day:
         for reason, n in d["top_failures"]:
@@ -309,6 +317,7 @@ def format_stats(s: dict[str, Any]) -> str:
         f"Local model: {t['local_llm']['calls']} calls, {t['local_llm']['tokens']:,} tokens, "
         f"{t['local_llm']['total_seconds']:.1f} s{_providers_note(t['local_llm'])}",
         f"Codex: {t['codex']['calls']} calls, {t['codex']['cached']} cached hits",
+        f"Claude Code: {t['claude_code']['calls']} calls, {t['claude_code']['cached']} cached hits",
     ]
     if s["completed_by_ats"]:
         lines.append("Completed by ATS: " + ", ".join(f"{k} {v}" for k, v in s["completed_by_ats"].items()))

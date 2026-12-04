@@ -77,13 +77,12 @@ def build_components(settings: Settings, db: Database, profile):
             local = build_local_model(settings, db)
         except Exception as e:  # missing backend should not stop deterministic automation
             logging.getLogger(__name__).warning("local model unavailable: %s", e)
-    if settings.codex.enabled:
-        try:
-            from agents.codex import CodexWriter
+    try:
+        from agents.cloud import build_cloud_writer
 
-            codex = CodexWriter(settings, db, profile)
-        except Exception as e:
-            logging.getLogger(__name__).warning("codex unavailable: %s", e)
+        codex = build_cloud_writer(settings, db, profile)  # Codex and/or Claude Code, in cloud.order
+    except Exception as e:
+        logging.getLogger(__name__).warning("cloud writers unavailable: %s", e)
     return local, codex
 
 
@@ -207,10 +206,12 @@ def status() -> None:
     console.print(f"Pending questions: {len(db.pending_questions())}   Pending approvals: {pending_approvals}")
     console.print(f"Today: submitted/dry-run {db.submitted_today()}/{settings.targeting.max_applications_per_day}   "
                   f"local LLM calls {db.usage_count('mlx', start_of_day()) + db.usage_count('ollama', start_of_day())}   "
-                  f"Codex calls {db.usage_count('codex', start_of_day())}/{settings.codex.daily_call_limit}")
-    until = db.kv_get("codex_disabled_until")
-    if until and float(until) > __import__("time").time():
-        console.print(f"[yellow]Codex paused until {fmt_ts(float(until))} (usage limit)[/]")
+                  f"Codex {db.usage_count('codex', start_of_day())}/{settings.codex.daily_call_limit}   "
+                  f"Claude Code {db.usage_count('claude_code', start_of_day())}/{settings.claude_code.daily_call_limit}")
+    for key, name in (("codex_disabled_until", "Codex"), ("claude_code_disabled_until", "Claude Code")):
+        until = db.kv_get(key)
+        if until and float(until) > __import__("time").time():
+            console.print(f"[yellow]{name} paused until {fmt_ts(float(until))} (usage limit)[/]")
 
 
 @app.command()
@@ -475,6 +476,11 @@ def doctor() -> None:
         console.print(f"resume ({rt})          {ok(profile.resume_path(rt, settings) is not None)}")
     from core.credentials import get_secret
 
+    import shutil as _sh
+
+    for name, cfg in (("codex CLI", settings.codex), ("claude CLI", settings.claude_code)):
+        console.print(f"{name:<21} {ok(_sh.which(cfg.binary) is not None)}  enabled={cfg.enabled}")
+    console.print(f"cloud order           {settings.cloud.order}")
     console.print(f"telegram token        {ok(bool(get_secret('TELEGRAM_BOT_TOKEN')))}   user id set: {settings.telegram.authorized_user_id != 0}")
     missing = [k for k, v in {"first_name": profile.personal.first_name, "last_name": profile.personal.last_name,
                               "email": profile.personal.email, "phone": profile.personal.phone,

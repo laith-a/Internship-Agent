@@ -8,8 +8,9 @@ their applications for you, on your Mac. It is built for an M1 Pro MacBook with 
 - **Fills in applications** in a persistent Playwright Chromium. It has dedicated handlers for Workday,
   Greenhouse, Lever, Ashby, iCIMS and SmartRecruiters, plus a constrained generic agent for other sites.
 - **Answers questions cheaply.** It tries deterministic rules first, then your saved answers, then a
-  local model (Apple MLX by default, Ollama as an alternative), then one batched Codex CLI call for
-  essay-style questions. If none of those can answer, it asks **you** on Telegram.
+  local model (Apple MLX by default, Ollama as an alternative), then one batched cloud call for
+  essay-style questions: Codex CLI or Claude Code, tried in your configured order with automatic
+  fallback when one hits its usage limit. If none of those can answer, it asks **you** on Telegram.
 - **Is safe by default.** `dry_run: true` fills every form but never clicks the final Submit button.
   In live mode, every application still waits for your approval (`approval.mode: manual`).
 - **Keeps everything local.** All state is in SQLite (`data/applications.db`). Secrets are in `.env`
@@ -60,7 +61,7 @@ their applications for you, on your Mac. It is built for an M1 Pro MacBook with 
             │ 3. profile facts via label rules                          (core/field_rules.py)      │
             │ 4. permanent answer bank                                  (data/answer_bank.json)    │
             │ 5. local model: classify fields + routine answers         (MLX or Ollama, validated) │
-            │ 6. Codex CLI: complex written answers, ONE batch per page (redacted, cached, capped) │
+            │ 6. Codex / Claude Code: written answers, ONE batch per page (redacted, cached, capped)│
             │ 7. you, via Telegram / `uv run main.py questions`         (questions table)          │
             └────────────────────────────────────────────────────────────────────────────────────────┘
                                                    │
@@ -111,6 +112,8 @@ resumes/
 agents/
   browser.py                 persistent Chromium, form extraction, SubmitGuard
   codex.py                   Codex CLI writer (sandboxed, batched, cached, daily cap)
+  claude_code.py             Claude Code CLI writer (no tools, restricted, same safeguards)
+  cloud.py                   cloud writer order + fallback (cloud.order in config.yaml)
   router.py                  answer routing (rules → bank → local model → Codex → you)
   local_llm.py               local model client: MLX (mlx_lm.server) or Ollama
 ats/
@@ -159,6 +162,10 @@ uv run mlx_lm.generate --model mlx-community/Qwen3.5-9B-4bit --prompt hi --max-t
 # 5. Codex CLI (cloud writing for essay questions and cover letters)
 brew install codex          # or: npm i -g @openai/codex
 codex login
+
+# 5b. Claude Code CLI (second cloud writer; optional, used when Codex is limited or as primary)
+#     https://docs.claude.com/en/docs/claude-code  — then sign in once by running `claude`
+#     Order is set in config.yaml: cloud.order: [codex, claude_code]
 
 # 6. Interactive setup: profile, Telegram, checks
 uv run main.py setup
@@ -330,6 +337,15 @@ Every website (job descriptions, form labels, page text) and every GitHub README
   sandbox and an ephemeral session, in a fresh **empty temp directory**, so no repo or profile files
   are reachable. Every agentic feature is disabled (`codex.disabled_features`), the environment is
   scrubbed (no credentials inherited), and output is constrained by an output schema.
+- **Claude Code isolation** (`agents/claude_code.py`): `claude -p` runs without a shell in an empty
+  temp directory with `--tools ""` (no tools at all), `--restricted`, `--strict-mcp-config` (no MCP
+  servers), `--setting-sources ""`, `--no-session-persistence`, `--permission-prompts none`,
+  `--disable-slash-commands`, a short replacement system prompt, `--json-schema` structured output,
+  and a per-call `--max-budget-usd` cap. Only the variables it needs to authenticate are passed
+  through. It shares Codex's redaction, validation, caching, daily cap and no-retry-on-limit rules.
+- **Fallback** (`agents/cloud.py`): providers in `cloud.order` are tried in turn. A provider that is
+  disabled, over its daily cap or usage-limited is skipped until it resets. A failed call moves to the
+  next provider; a model deciding a question needs you is respected and not retried elsewhere.
 - **Redaction before Codex**: Codex gets only a minimal context (first name, school, degree, major,
   graduation date, skills, summary, facts). Email, phone, address, links, last name, EEO and
   work-authorization data are removed, along with any known secret. The prompt is refused if a secret
@@ -452,7 +468,8 @@ While `start` is running, the daily summary is sent to Telegram once per day, af
 | Ollama backend: connection refused | `brew services start ollama`; check `OLLAMA_HOST`. |
 | Ollama backend: model not found | `ollama pull qwen3.5:9b` (or whichever model is set) |
 | The Mac gets slow or swaps | Switch to `mlx-community/Qwen3-4B-4bit`; keep `max_concurrent_workflows: 1`. |
-| Codex "not logged in" / usage limit | `codex login`; check `codex login status`. Usage limits pause Codex until reset, and questions go to Telegram instead. |
+| Codex "not logged in" / usage limit | `codex login`; check `codex login status`. Usage limits pause Codex until reset; Claude Code takes over if enabled, otherwise questions go to Telegram. |
+| Claude Code usage limit / not signed in | Run `claude` once to sign in. Limits pause it until the reset time shown by the CLI (`uv run main.py status`). |
 | No Telegram messages | Check `.env`, press Start in your bot chat, run `uv run main.py telegram-test`. |
 | Bot ignores your commands | `TELEGRAM_AUTHORIZED_USER_ID` must be your numeric id from @userinfobot. |
 | Job stuck in `waiting_human` | Finish the login, MFA or CAPTCHA in the open browser (or with `login <url>`), then `retry <job_id>`. |
