@@ -1,0 +1,37 @@
+[project]
+name = "internship-agent"
+version = "0.1.0"
+description = "Local-first internship application agent"
+readme = "README.md"
+authors = [
+    { name = "laith-a", email = "81661764+laith-a@users.noreply.github.com" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "browser-use>=1.0.9",
+    "httpx>=0.28.1",
+    "keyring>=25.7.0",
+    "ollama>=0.6.5",
+    "playwright>=1.65.3",
+    "pydantic>=2.14.3",
+    "python-telegram-bot>=22.8",
+    "pyyaml>=6.0.4",
+    "rich>=15.0.0",
+    "typer>=0.29.3",
+]
+
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
