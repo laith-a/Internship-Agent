@@ -302,3 +302,44 @@ async def test_start_is_non_fatal(settings, db):
     m = LocalLLM(settings, db, MLXTransport(settings, server=MLXServerManager(settings)))
     assert await m.start() is False
     await m.stop()
+
+
+def test_mlx_model_cached_detects_partial_download(tmp_path, monkeypatch):
+    """A partial download (missing weight shards) must not count as cached."""
+    import json as _json
+
+    from agents import local_llm as ll
+
+    model_dir = tmp_path / "local-model"
+    model_dir.mkdir()
+    assert ll.mlx_model_cached(str(model_dir))  # local directory
+
+    files = {"config.json": tmp_path / "config.json", "model.safetensors.index.json": tmp_path / "index.json",
+             "model-00001-of-00002.safetensors": tmp_path / "s1", "model-00002-of-00002.safetensors": tmp_path / "s2"}
+    files["config.json"].write_text("{}")
+    files["model.safetensors.index.json"].write_text(_json.dumps({"weight_map": {
+        "a": "model-00001-of-00002.safetensors", "b": "model-00002-of-00002.safetensors"}}))
+    files["model-00002-of-00002.safetensors"].write_bytes(b"x")
+    import huggingface_hub
+
+    def fake_lookup(repo, filename):
+        p = files.get(filename)
+        return str(p) if p is not None and p.exists() else None
+
+    monkeypatch.setattr(huggingface_hub, "try_to_load_from_cache", fake_lookup)
+    assert not ll.mlx_model_cached("org/model")  # shard 1 missing
+    files["model-00001-of-00002.safetensors"].write_bytes(b"x")
+    assert ll.mlx_model_cached("org/model")
+
+
+def test_server_manager_refuses_uncached_model(settings, monkeypatch):
+    from agents import local_llm as ll
+
+    monkeypatch.setattr(ll, "mlx_model_cached", lambda m: m == settings.local_llm.mlx.fallback_models[0])
+    mgr = ll.MLXServerManager(settings)
+    assert mgr.pick_cached_model() == settings.local_llm.mlx.fallback_models[0]
+    monkeypatch.setattr(ll, "mlx_model_cached", lambda m: False)
+    import pytest as _pytest
+
+    with _pytest.raises(ll.LocalModelUnavailable, match="not downloaded"):
+        mgr.pick_cached_model()

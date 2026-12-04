@@ -271,6 +271,9 @@ def render_value(pv: ProfileValue, f: FormField) -> str | bool | None:
         return None
     if f.kind == FieldKind.CHECKBOX:
         return bool(pv.value) if pv.is_bool else None
+    if f.kind == FieldKind.COMBOBOX and not real_options(f.options):
+        # typeahead whose options appear only after typing: type the text value
+        return None if pv.is_bool else str(pv.value)
     if f.is_choice:
         return match_option(pv.value, f.options)
     if pv.is_bool:

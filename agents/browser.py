@@ -201,6 +201,8 @@ EXTRACT_JS = r"""
     return res;
   };
   const els = allElements(document);
+  // drop refs from earlier extractions (hidden steps of single-page forms keep them otherwise)
+  for (const e of els) { if (e.hasAttribute("data-ia-ref")) e.removeAttribute("data-ia-ref"); }
   const byId = (root, id) => { try { return (root.getElementById ? root.getElementById(id) : root.querySelector("#" + CSS.escape(id))); } catch (e) { return null; } };
   const labelFor = (el) => {
     const root = el.getRootNode();
@@ -442,15 +444,36 @@ class PageAdapter:
             return ""
         return snap[:max_chars]
 
+    async def all_frames_text(self, max_chars: int = 8000) -> str:
+        """Main page text plus same-origin child frames (iCIMS-style iframes)."""
+        parts = [await self.text(max_chars)]
+        for fr in self.frames()[1:]:
+            if sum(len(p) for p in parts) >= max_chars:
+                break
+            try:
+                parts.append(await fr.evaluate(PAGE_TEXT_JS, 3000))
+            except PlaywrightError:
+                continue
+        return "\n".join(parts)[:max_chars]
+
+    async def _visible_in_any_frame(self, selector: str) -> bool:
+        for fr in self.frames():
+            try:
+                if await fr.locator(selector).count() > 0:
+                    return True
+            except PlaywrightError:
+                continue
+        return False
+
     async def state(self) -> PageState:
-        text = await self.text(8000)
+        text = await self.all_frames_text(8000)
         st = PageState(url=self.page.url, title=await self.page.title())
         st.confirmation = bool(CONFIRM_TEXT.search(text))
         st.closed_posting = bool(CLOSED_POSTING.search(text)) and not st.confirmation
         st.captcha = bool(CAPTCHA_TEXT.search(text)) or await self._captcha_frame_visible()
-        otp = self.page.locator('input[autocomplete="one-time-code"]:visible')
-        st.mfa = bool(MFA_TEXT.search(text)) and (await otp.count() > 0 or bool(re.search(r"enter (the|your) (verification|security)? ?code", text, re.I)))
-        st.login = await self.page.locator('input[type="password"]:visible').count() > 0
+        has_otp = await self._visible_in_any_frame('input[autocomplete="one-time-code"]:visible')
+        st.mfa = bool(MFA_TEXT.search(text)) and (has_otp or bool(re.search(r"enter (the|your) (verification|security)? ?code", text, re.I)))
+        st.login = await self._visible_in_any_frame('input[type="password"]:visible')
         st.errors = await self.validation_errors()
         return st
 

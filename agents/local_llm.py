@@ -234,6 +234,32 @@ class OllamaTransport:
         return None
 
 
+def mlx_model_cached(model: str) -> bool:
+    """True when every weight shard of a Hugging Face MLX model is already in the local cache
+    (or `model` is a local directory). Never downloads anything."""
+    if Path(model).expanduser().is_dir():
+        return True
+    try:
+        from huggingface_hub import try_to_load_from_cache
+    except Exception:  # pragma: no cover
+        return False
+
+    def _cached(filename: str) -> str | None:
+        p = try_to_load_from_cache(model, filename)
+        return p if isinstance(p, str) and Path(p).exists() and Path(p).stat().st_size > 0 else None
+
+    if not _cached("config.json"):
+        return False
+    index = _cached("model.safetensors.index.json")
+    if index:
+        try:
+            shards = set(json.loads(Path(index).read_text()).get("weight_map", {}).values())
+        except (OSError, ValueError):
+            return False
+        return bool(shards) and all(_cached(f) for f in shards)
+    return bool(_cached("model.safetensors"))
+
+
 class MLXServerManager:
     """Starts/stops ``mlx_lm.server``. Reuses any healthy server already listening on host:port."""
 
@@ -247,12 +273,23 @@ class MLXServerManager:
         self.proc: asyncio.subprocess.Process | None = None
         self._lock = asyncio.Lock()
         self._log_fh: Any = None
+        self.served_model: str = self.m.model
+
+    def pick_cached_model(self) -> str:
+        """First of model + fallback_models whose weights are fully downloaded."""
+        for candidate in [self.m.model, *self.m.fallback_models]:
+            if mlx_model_cached(candidate):
+                return candidate
+        raise LocalModelUnavailable(
+            f"MLX model weights not downloaded ({self.m.model}). Download once with: "
+            f"uv run python -c \"from huggingface_hub import snapshot_download; snapshot_download('{self.m.model}')\" "
+            f"(needs ~6 GB free disk; check with `df -h`)")
 
     def command(self) -> list[str]:
         if self._command is not None:
             return list(self._command)
         m, s = self.m, self.settings.local_llm
-        cmd = [sys.executable, "-m", "mlx_lm", "server", "--model", m.model, "--host", m.host, "--port", str(m.port),
+        cmd = [sys.executable, "-m", "mlx_lm", "server", "--model", self.served_model, "--host", m.host, "--port", str(m.port),
                "--max-tokens", str(s.num_predict), "--temp", str(s.temperature),
                "--chat-template-args", json.dumps({"enable_thinking": bool(s.think)}),
                "--log-level", "WARNING"]
@@ -284,6 +321,11 @@ class MLXServerManager:
             if not self.m.manage_server:
                 raise LocalModelUnavailable(f"MLX server not reachable at {self.m.base_url} (manage_server is off)")
             if not self.running:
+                if self._command is None:
+                    # never let the server download weights inside a request (slow, can fill the disk)
+                    self.served_model = await asyncio.to_thread(self.pick_cached_model)
+                    if self.served_model != self.m.model:
+                        log.warning("primary MLX model not downloaded; serving fallback %s", self.served_model)
                 await self._start()
             deadline = time.monotonic() + self.m.startup_timeout_s
             while time.monotonic() < deadline:
@@ -303,7 +345,7 @@ class MLXServerManager:
             self._log_fh = open(self.log_path, "ab")  # noqa: SIM115
         # no credentials in the server's environment (HF_* settings such as HF_HOME are kept)
         env = {k: v for k, v in os.environ.items() if not SECRET_ENV_PATTERN.search(k)}
-        log.info("starting mlx_lm.server (%s)", self.m.model)
+        log.info("starting mlx_lm.server (%s)", self.served_model)
         self.proc = await asyncio.create_subprocess_exec(
             *self.command(), stdin=asyncio.subprocess.DEVNULL, stdout=self._log_fh, stderr=self._log_fh,
             env=env, start_new_session=True,
@@ -341,6 +383,9 @@ class MLXTransport:
 
     @property
     def models(self) -> list[str]:
+        if self.server is not None and self.server.running and self.server._command is None:
+            # a managed server serves exactly one cached model; asking for another would make it download
+            return [self.server.served_model]
         return [self.m.model, *[x for x in self.m.fallback_models if x != self.m.model]]
 
     @property
