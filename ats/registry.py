@@ -16,7 +16,7 @@ def all_handlers() -> list[type[ApplicationHandler]]:
     return [GreenhouseHandler, LeverHandler, AshbyHandler, WorkdayHandler, ICIMSHandler, SmartRecruitersHandler]
 
 
-def handler_for(url: str, ats: str | None = None) -> ApplicationHandler:
+def handler_for(url: str, ats: str | None = None, cdp_url: str | None = None) -> ApplicationHandler:
     handlers = all_handlers()
     if ats:
         for h in handlers:
@@ -27,4 +27,4 @@ def handler_for(url: str, ats: str | None = None) -> ApplicationHandler:
             return h()
     from ats.generic import GenericHandler
 
-    return GenericHandler()
+    return GenericHandler(cdp_url=cdp_url)
