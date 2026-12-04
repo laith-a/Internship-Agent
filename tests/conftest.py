@@ -67,3 +67,11 @@ def profile(settings: Settings) -> Profile:
             "background_facts": ["Built a course-scheduling web app used by 2,000 students."],
         }
     )
+
+
+@pytest.fixture
+def mock_server():
+    from tests.mock_server import MockServer
+
+    with MockServer() as srv:
+        yield srv
