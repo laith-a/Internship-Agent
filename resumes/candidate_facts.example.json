@@ -1,0 +1,22 @@
+{
+  "_comment": "Copy to resumes/candidate_facts.json and replace with TRUE facts from your own resume. Models may only restate what is written here, so never add anything you could not defend in an interview. Keep contact details (email, phone, address, links) out of this file: summaries and facts are sent to Codex for writing tasks. All values below are fake placeholders.",
+  "current_company": null,
+  "skills": [
+    "Python",
+    "Java",
+    "TypeScript",
+    "SQL",
+    "React",
+    "Git",
+    "Figma",
+    "User interviews"
+  ],
+  "swe_summary": "Computer science student at Example State University focused on backend services and developer tooling; built and shipped two full-stack class projects with a team of four.",
+  "pm_summary": "Computer science student who has run a student product team: wrote specs, ran user interviews with 20 classmates, and prioritized a backlog for a campus app.",
+  "background_facts": [
+    "Built a course-planning web app (React + FastAPI + PostgreSQL) used by about 300 students in one semester.",
+    "Teaching assistant for an intro programming course for two semesters, holding weekly office hours.",
+    "Led a four-person team in a 36-hour hackathon and placed second out of 40 teams.",
+    "Wrote unit and integration tests that raised a class project's coverage from 40% to 85%."
+  ]
+}

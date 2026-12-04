@@ -1,0 +1,79 @@
+# preferences.example.txt -- copy to preferences.txt (git-ignored) and replace every value,
+# or run `uv run main.py setup` to be asked for each field interactively.
+#
+# Syntax is YAML ("key: value"). All values below are FAKE placeholders.
+#
+# null means "unknown": the agent never guesses it. When a form needs an unknown value the
+# application pauses and you are asked via Telegram (or `uv run main.py questions`).
+#
+# Skills, background facts and the SWE/PM summaries normally live in resumes/candidate_facts.json
+# (see resumes/candidate_facts.example.json); values set here take precedence when non-empty.
+
+personal:
+  first_name: Alex
+  last_name: Example
+  preferred_name: null
+  pronouns: null
+  email: alex.example@example.com
+  phone: "555-010-0100"
+  phone_country_code: "+1"
+  location:
+    city: Springfield
+    state: IL
+    country: United States
+    postal_code: "00000"
+    street_address: null      # only filled when a form requires it; otherwise asked
+  linkedin: https://www.linkedin.com/in/alex-example-placeholder
+  github: https://github.com/alex-example-placeholder
+  portfolio: null
+  website: null
+
+education:                    # first entry is your primary school
+  - school: Example State University
+    degree: Bachelor of Science
+    major: Computer Science
+    minor: null
+    gpa: "3.50"               # quote it so YAML keeps it as text
+    start_date: "2024-08"      # YYYY-MM
+    graduation_date: "2028-05" # YYYY-MM
+
+# Work authorization is NEVER guessed by any model. Leave null to be asked for every
+# application, or set true/false once. citizenship_status is free text (e.g. "U.S. Citizen").
+work_authorization:
+  authorized_to_work_us: null
+  requires_sponsorship_now: null
+  requires_sponsorship_future: null
+  citizenship_status: null
+  over_18: null
+
+# Voluntary self-identification. Defaults decline; change only if you want to share.
+# The text is matched against each form's options.
+eeo:
+  gender: Decline to self-identify
+  race: Decline to self-identify
+  hispanic_latino: Decline to self-identify
+  veteran: I don't wish to answer
+  disability: I do not want to answer
+  sexual_orientation: Decline to self-identify
+  transgender: Decline to self-identify
+
+preferences:
+  earliest_start_date: null   # e.g. 2027-05-24
+  willing_to_relocate: null   # true / false / null (ask)
+  work_models: [onsite, hybrid, remote]
+  desired_salary: null        # salary questions are never answered by a model
+  how_did_you_hear: Job board
+  previously_employed_by: []  # companies you have worked for (used for "have you worked here before?")
+
+resumes:                      # paths relative to the repo root
+  swe: resumes/swe.pdf
+  pm: resumes/pm.pdf
+  default: swe                # used when a posting is neither clearly SWE nor PM
+
+current_company: null
+
+# Usually provided by resumes/candidate_facts.json instead:
+skills: []
+background_facts: []
+swe_summary: null
+pm_summary: null

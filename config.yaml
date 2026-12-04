@@ -1,0 +1,173 @@
+# Internship Agent settings (no secrets here; safe to commit).
+#
+# Every key mirrors core/config.py. Anything you delete falls back to the same default, and an
+# unknown key is a mistake (tests/test_config_files.py checks this file against the models).
+# Secrets live in .env (chmod 600); personal facts live in preferences.txt.
+#
+# Environment overrides (handy for one-off runs; IA_LOCAL_MODEL applies to the active backend):
+#   IA_DRY_RUN=false  IA_LOCAL_BACKEND=mlx|ollama  IA_LOCAL_MODEL=mlx-community/Qwen3-4B-4bit
+#   OLLAMA_HOST=http://127.0.0.1:11434
+#   TELEGRAM_AUTHORIZED_USER_ID=123456789  IA_SETTINGS=/path/to/other.yaml
+
+# --- Safety ---------------------------------------------------------------------------------
+# dry_run: true fills every form and stops before the final Submit click. Keep it true until each
+# ATS handler has been checked on real postings. `uv run main.py start --live` (or IA_DRY_RUN=false)
+# turns submission on.
+dry_run: true
+
+approval:
+  # manual      : every application waits for your explicit approve (Telegram or CLI). Default.
+  # auto_simple : auto-submit only when every answer came from the profile / answer bank / rules
+  #               (no model-written text); anything else still waits for approval.
+  # auto        : submit without review. Never applies in dry-run.
+  mode: manual
+
+# Paths are relative to the repo root unless absolute.
+data_dir: data                 # applications.db, answer_bank.json, artifacts/, browser profile
+profile_path: preferences.txt  # your profile (YAML syntax); see preferences.example.txt
+resumes_dir: resumes           # swe.pdf, pm.pdf, candidate_facts.json
+logs_dir: logs                 # screenshots/ and application_logs/
+
+max_attempts_per_job: 3   # transient failures are retried with exponential backoff, then marked failed
+poll_interval_s: 5.0      # how often the orchestrator checks the queue when idle
+
+# --- Browser (Playwright, persistent Chromium profile) ---------------------------------------
+# Memory on 16 GB: one Chromium with images/fonts/media blocked and a capped V8 heap stays around
+# 1-1.5 GB. Keep max_concurrent_workflows at 1 while a 9B model is loaded.
+browser:
+  profile_dir: data/browser-profile   # cookies/sign-ins from `uv run main.py login <url>` live here
+  headless: false          # headed lets you finish MFA/CAPTCHA yourself; headless cannot hand over
+  channel: null            # "chrome" = use installed Google Chrome; null = Playwright's bundled Chromium
+  page_timeout_ms: 30000
+  navigation_timeout_ms: 45000
+  block_resource_types: [image, media, font]   # big memory/bandwidth saver; forms still work
+  restart_every_n_workflows: 12  # recycle Chromium periodically to release leaked memory
+  max_concurrent_workflows: 1
+  js_heap_mb: 512          # --max-old-space-size per renderer
+  mfa_wait_seconds: 300    # how long a page stays open waiting for you to finish MFA
+
+# --- Local model ------------------------------------------------------------------------------
+# Used for form interpretation, routine question classification, role relevance and generic-site
+# navigation. Two backends:
+#   mlx    (default) Apple MLX via `mlx_lm.server` (mlx-lm is installed by `uv sync`). The agent
+#          starts/stops the server itself when manage_server is true. Weights download from
+#          Hugging Face on first start.
+#   ollama (alternative) a separately installed Ollama daemon; uses the host/model keys below.
+# Memory on 16 GB: Qwen3.5-9B-4bit needs ~5.5 GB plus a KV cache capped by prompt_cache_bytes and
+# kv_bits. If macOS starts swapping (Activity Monitor > Memory pressure yellow/red), switch to
+# mlx-community/Qwen3-4B-4bit (~2.5 GB) or, on Ollama, qwen3:4b and/or num_ctx 4096.
+# mlx_lm.server has no grammar-constrained JSON, so outputs are validated and repaired by the caller.
+local_llm:
+  enabled: true
+  backend: mlx             # mlx | ollama   (env override: IA_LOCAL_BACKEND)
+  mlx:
+    host: 127.0.0.1
+    port: 8080
+    model: mlx-community/Qwen3.5-9B-4bit    # ~5.5 GB (env override: IA_LOCAL_MODEL)
+    fallback_models: [mlx-community/Qwen3-4B-4bit]   # ~2.5 GB
+    manage_server: true    # false = you run `uv run mlx_lm.server --model ... --port 8080` yourself
+    startup_timeout_s: 600.0   # first start downloads the weights
+    prompt_cache_bytes: 1GB    # cap on reusable KV caches
+    kv_bits: 8             # quantized KV cache: less memory for long prompts; null = full precision
+    extra_args: []
+  # --- Ollama backend (used only when backend: ollama) ---
+  host: http://127.0.0.1:11434   # env override: OLLAMA_HOST
+  model: qwen3.5:9b        # Q4 needs roughly 6-7 GB with num_ctx 8192
+  fallback_models: [qwen3:8b]    # tried in order if the main model is not pulled
+  num_ctx: 8192            # Ollama context window (raising it grows the KV cache)
+  keep_alive: 10m          # unload after 10 idle minutes to give memory back
+  # --- Both backends ---
+  num_predict: 1024        # max output tokens
+  temperature: 0.1
+  timeout_s: 120.0
+  think: false             # reasoning tokens are slow on an M1 Pro and not needed for these tasks
+  max_input_chars: 12000   # bounds prompt size (and so KV memory) on MLX
+  failure_threshold: 3     # consecutive failures before the circuit breaker opens
+  cooldown_s: 300
+
+# --- Codex CLI (cloud writing: complex screening answers, cover letters) ----------------------
+# Runs `codex exec` non-interactively in a read-only sandbox inside an empty temp directory, with
+# tools disabled and a scrubbed environment. Personal contact data is redacted before sending.
+# One batched call per application at most; results are cached.
+codex:
+  enabled: true
+  binary: codex
+  model: null              # null = your Codex default model
+  daily_call_limit: 20     # hard cap on billable calls per day (cached hits are free)
+  timeout_s: 300.0
+  retry_on_invalid_output: 1   # never retried on usage-limit errors
+  max_prompt_chars: 9000
+  disabled_features:       # passed as feature toggles so the model has no tools at all
+    - shell_tool
+    - unified_exec
+    - apps
+    - plugins
+    - multi_agent
+    - browser_use
+    - browser_use_external
+    - computer_use
+    - image_generation
+    - hooks
+    - in_app_browser
+    - in_app_local_automation
+    - view_image
+    - tool_suggest
+    - skill_search
+    - goals
+  extra_args: []
+
+# --- Telegram -------------------------------------------------------------------------------
+# The bot token is in .env (TELEGRAM_BOT_TOKEN). Only this one user id may control the bot;
+# TELEGRAM_AUTHORIZED_USER_ID in .env overrides this value.
+telegram:
+  enabled: true
+  authorized_user_id: 0
+  question_reminder_hours: 12
+
+# --- Job sources ----------------------------------------------------------------------------
+sources:
+  # Jobright's public GitHub internship lists (README tables). The jobright.ai site itself is not scraped.
+  jobright_github:
+    enabled: true
+    repos:
+      - jobright-ai/2026-Software-Engineer-Internship@master
+      - jobright-ai/2026-Product-Management-Internship@master
+    poll_interval_minutes: 120
+
+  # Poll public job-board APIs of specific companies. ats: greenhouse | lever | ashby | smartrecruiters
+  watcher:
+    enabled: true
+    poll_interval_minutes: 180
+    use_local_llm: true    # local model double-checks ambiguous titles
+    companies: []
+    # companies:
+    #   - {name: Example Corp, ats: greenhouse, board: examplecorp}
+    #   - {name: Sample Labs, ats: lever, board: samplelabs}
+    #   - {name: Demo AI, ats: ashby, board: demoai}
+    #   - {name: Placeholder Inc, ats: smartrecruiters, board: PlaceholderInc}
+
+# --- What to apply to -------------------------------------------------------------------------
+targeting:
+  role_types: [swe, pm]
+  exclude_title_keywords: [senior, staff, principal, manager ii, director, phd, new grad, full-time]
+  locations_include: []    # empty = any location; e.g. [New York, San Francisco, Remote]
+  remote_ok: true
+  max_applications_per_day: 25   # counts submitted + dry-run completions
+
+# --- Politeness -----------------------------------------------------------------------------
+rate_limits:
+  default_min_interval_s: 8.0    # minimum gap between requests to the same registrable domain
+  per_domain_min_interval_s:
+    jobright.ai: 15.0
+    myworkdayjobs.com: 20.0
+  respect_robots_for_applications: true   # source crawling always honours robots.txt
+  user_agent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"
+  robots_agent_name: internship-agent
+
+# --- Generic (unknown ATS) agent ------------------------------------------------------------
+generic_agent:
+  backend: builtin         # builtin = constrained action set driven by the local model
+  max_steps: 25
+  max_snapshot_chars: 9000
+  # browser-use executes model-written Python that is NOT sandboxed. Leave false unless you accept that.
+  allow_browser_use_python: false

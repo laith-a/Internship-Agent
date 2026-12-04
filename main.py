@@ -380,16 +380,17 @@ def summary(date: Optional[str] = typer.Option(None, help="YYYY-MM-DD (default t
     _, db = _ctx()
     from services.summary import daily_summary, format_summary
 
-    console.print(format_summary(daily_summary(db, date)))
+    console.print(format_summary(daily_summary(db, date, codex_daily_limit=load_settings().codex.daily_call_limit)))
 
 
 @app.command()
 def stats(days: int = 7) -> None:
     """Metrics: completion rate, time per application, local vs Codex usage."""
     _, db = _ctx()
-    from services.summary import stats as compute_stats
+    settings = load_settings()
+    from services.summary import format_stats, stats as compute_stats
 
-    console.print_json(json.dumps(compute_stats(db, days), default=str))
+    console.print(format_stats(compute_stats(db, days, codex_daily_limit=settings.codex.daily_call_limit)))
 
 
 @app.command()
@@ -446,24 +447,35 @@ def telegram_test() -> None:
     console.print("Sent." if ok else "[red]Failed[/] (check TELEGRAM_BOT_TOKEN and TELEGRAM_AUTHORIZED_USER_ID in .env)")
 
 
+class _NoPrompt:
+    """Non-interactive prompter for `doctor`: never installs anything, never asks."""
+
+    def ask(self, key, prompt, default=None, *, password=False, choices=None):
+        return default
+
+    def confirm(self, key, prompt, default=True):
+        return False
+
+    def ask_int(self, key, prompt, default=None):
+        return default
+
+
 @app.command()
 def doctor() -> None:
-    """Check prerequisites and configuration."""
-    import shutil
-
+    """Check prerequisites and configuration (read-only; installs nothing)."""
     settings, db = _ctx()
     profile = load_profile(settings)
+    from services.setup_wizard import SystemProbe, check_prerequisites, print_checks
+
+    print_checks(check_prerequisites(settings, _NoPrompt(), SystemProbe(), console), console)
     ok = lambda b: "[green]ok[/]" if b else "[red]missing[/]"  # noqa: E731
     console.print(f"config.yaml           {ok(DEFAULT_SETTINGS_PATH.exists())}")
     console.print(f"preferences.txt       {ok(DEFAULT_PROFILE_PATH.exists())}")
     for rt in ("swe", "pm"):
         console.print(f"resume ({rt})          {ok(profile.resume_path(rt, settings) is not None)}")
-    console.print(f"codex CLI             {ok(shutil.which(settings.codex.binary) is not None)}")
     from core.credentials import get_secret
 
     console.print(f"telegram token        {ok(bool(get_secret('TELEGRAM_BOT_TOKEN')))}   user id set: {settings.telegram.authorized_user_id != 0}")
-    pw_cache = Path.home() / "Library" / "Caches" / "ms-playwright"
-    console.print(f"playwright chromium   {ok(pw_cache.exists() and any(pw_cache.glob('chromium*')))}")
     missing = [k for k, v in {"first_name": profile.personal.first_name, "last_name": profile.personal.last_name,
                               "email": profile.personal.email, "phone": profile.personal.phone,
                               "work authorization": profile.work_authorization.authorized_to_work_us,
@@ -474,8 +486,7 @@ def doctor() -> None:
         try:
             from agents.local_llm import build_local_model
 
-            model = build_local_model(settings, db)
-            console.print(f"local model           {asyncio.run(model.health())}")
+            console.print(f"local model           {asyncio.run(build_local_model(settings, db).health())}")
         except Exception as e:
             console.print(f"local model           [red]{e}[/]")
     console.print(f"dry_run={settings.dry_run} approval={settings.approval.mode} "

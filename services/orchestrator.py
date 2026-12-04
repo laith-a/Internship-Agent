@@ -84,7 +84,9 @@ class Orchestrator:
         self.local = local
         self.codex = codex
         self.notifier = notifier
-        self.browser = browser or BrowserManager(settings)
+        ga = settings.generic_agent
+        port = 9333 if (ga.backend == "browser_use" and ga.allow_browser_use_python) else None
+        self.browser = browser or BrowserManager(settings, remote_debugging_port=port)
         self.router = Router(settings, db, profile, self.bank, local=local, codex=codex)
         self.rate = RateLimiter(settings.rate_limits)
         self.robots = RobotsPolicy(settings.rate_limits)
@@ -168,6 +170,7 @@ class Orchestrator:
     async def process(self, job: Job) -> HandlerResult | None:
         run_id = self.db.start_run(job.id, "pending")
         outcome_label = "error"
+        detail = ""
         page = None
         try:
             # 1. duplicates
@@ -205,7 +208,7 @@ class Orchestrator:
             await self.rate.wait(job.target_url)
 
             # 5. run the handler
-            handler = handler_for(job.target_url, job.ats if job.ats != "jobright" else None)
+            handler = handler_for(job.target_url, job.ats if job.ats != "jobright" else None, cdp_url=self.browser.cdp_url)
             self.db.execute("UPDATE workflow_runs SET handler=? WHERE id=?", (handler.name, run_id))
             ctx = AppContext(settings=self.settings, db=self.db, job=job, page=adapter, profile=self.profile,
                              router=self.router, guard=self.guard,
@@ -215,15 +218,18 @@ class Orchestrator:
                 self.db.log_event(job.id, "warning", "no resume file found for role type " + str(job.role_type))
             result = await asyncio.wait_for(handler.run(ctx), timeout=WORKFLOW_TIMEOUT_S)
             outcome_label = str(result.outcome)
+            detail = result.message
             await self._apply_result(job, result)
             return result
         except BrowserClosedError as e:
             outcome_label = "browser_closed"
+            detail = str(e)[:300]
             log.warning("browser closed during job %s: %s", job.id, e)
             await self.browser.restart()
             self._requeue_without_penalty(job, "browser was closed; will retry")
         except NetworkDownError as e:
             outcome_label = "network_down"
+            detail = str(e)[:300]
             self._network_down_until = now() + 120
             self._requeue_without_penalty(job, f"network unavailable: {str(e).splitlines()[0][:120]}")
         except asyncio.TimeoutError:
@@ -231,13 +237,14 @@ class Orchestrator:
             self._retry_or_fail(job, f"workflow exceeded {WORKFLOW_TIMEOUT_S // 60} min")
         except Exception as e:  # never let one job kill the loop
             outcome_label = "error"
+            detail = f"{type(e).__name__}: {e}"[:300]
             log.error("job %s crashed: %s", job.id, traceback.format_exc())
             self._retry_or_fail(job, f"{type(e).__name__}: {str(e).splitlines()[0][:200] if str(e) else ''}")
         finally:
             if page is not None:
                 with suppress(Exception):
                     await page.close()
-            self.db.end_run(run_id, outcome_label)
+            self.db.end_run(run_id, outcome_label, detail)
         return None
 
     async def _resolve_jobright(self, job: Job, adapter: PageAdapter) -> Job | None:
@@ -358,7 +365,24 @@ class Orchestrator:
                 except Exception as e:
                     log.warning("daily summary failed: %s", e)
                 self.db.kv_set("summary:last_date", today)
+            await self._remind_pending()
             await self._sleep(60)
+
+    async def _remind_pending(self) -> None:
+        """Nudge you about unanswered questions/approvals every telegram.question_reminder_hours."""
+        hours = self.settings.telegram.question_reminder_hours
+        if hours <= 0:
+            return
+        last = float(self.db.kv_get("reminder:last", "0") or 0)
+        if now() - last < hours * 3600:
+            return
+        cutoff = now() - hours * 3600
+        q = self.db.query_one("SELECT COUNT(*) n FROM questions WHERE status='pending' AND created_at < ?", (cutoff,))
+        a = self.db.query_one("SELECT COUNT(*) n FROM approvals WHERE status='pending' AND created_at < ?", (cutoff,))
+        nq, na = int(q["n"]), int(a["n"])
+        if nq or na:
+            await self.notify(f"⏰ Waiting on you: {nq} question(s), {na} approval(s). /status for details.")
+        self.db.kv_set("reminder:last", str(now()))
 
 
 def started_at() -> float:

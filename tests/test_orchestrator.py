@@ -39,7 +39,7 @@ class ScriptedHandler(ApplicationHandler):
 @pytest.fixture
 def scripted(monkeypatch):
     ScriptedHandler.script = []
-    monkeypatch.setattr(orch_mod, "handler_for", lambda url, ats=None: ScriptedHandler())
+    monkeypatch.setattr(orch_mod, "handler_for", lambda url, ats=None, **kw: ScriptedHandler())
     return ScriptedHandler.script
 
 
@@ -48,7 +48,7 @@ def make_orch(settings, db, profile, notifier=None):
 
 
 async def test_end_to_end_dry_run_with_real_handler(settings, db, profile, mock_server, monkeypatch):
-    monkeypatch.setattr(orch_mod, "handler_for", lambda url, ats=None: ApplicationHandler())
+    monkeypatch.setattr(orch_mod, "handler_for", lambda url, ats=None, **kw: ApplicationHandler())
     from services.answer_bank import AnswerBank
 
     AnswerBank(settings.answer_bank_path).save("What is your favorite color?", "Blue")
