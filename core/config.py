@@ -44,12 +44,33 @@ class BrowserSettings(BaseModel):
     mfa_wait_seconds: int = 300  # how long to keep a page open waiting for you to finish MFA
 
 
+class MLXSettings(BaseModel):
+    """Apple MLX backend (default on Apple Silicon): `mlx_lm.server`, OpenAI-compatible API."""
+
+    host: str = "127.0.0.1"
+    port: int = 8080
+    model: str = "mlx-community/Qwen3.5-9B-4bit"  # ~5.5 GB unified memory
+    fallback_models: list[str] = Field(default_factory=lambda: ["mlx-community/Qwen3-4B-4bit"])
+    manage_server: bool = True  # start/stop `mlx_lm.server` automatically
+    startup_timeout_s: float = 600.0  # first run downloads the weights
+    prompt_cache_bytes: str = "1GB"  # cap on reusable KV caches
+    kv_bits: int | None = 8  # quantized KV cache: less memory for long prompts
+    extra_args: list[str] = Field(default_factory=list)
+
+    @property
+    def base_url(self) -> str:
+        return f"http://{self.host}:{self.port}"
+
+
 class LocalLLMSettings(BaseModel):
     enabled: bool = True
+    backend: Literal["mlx", "ollama"] = "mlx"
+    mlx: MLXSettings = Field(default_factory=MLXSettings)
+    # Ollama backend (alternative)
     host: str = "http://127.0.0.1:11434"
     model: str = "qwen3.5:9b"
     fallback_models: list[str] = Field(default_factory=lambda: ["qwen3:8b"])
-    num_ctx: int = 8192
+    num_ctx: int = 8192  # Ollama context window; MLX is bounded by max_input_chars + num_predict
     num_predict: int = 1024
     temperature: float = 0.1
     timeout_s: float = 120.0
@@ -259,6 +280,11 @@ def load_settings(path: Path | None = None) -> Settings:
         settings.telegram.authorized_user_id = int(os.environ["TELEGRAM_AUTHORIZED_USER_ID"])
     if os.environ.get("OLLAMA_HOST"):
         settings.local_llm.host = os.environ["OLLAMA_HOST"]
+    if os.environ.get("IA_LOCAL_BACKEND"):
+        settings.local_llm.backend = os.environ["IA_LOCAL_BACKEND"]  # type: ignore[assignment]
     if os.environ.get("IA_LOCAL_MODEL"):
-        settings.local_llm.model = os.environ["IA_LOCAL_MODEL"]
+        if settings.local_llm.backend == "mlx":
+            settings.local_llm.mlx.model = os.environ["IA_LOCAL_MODEL"]
+        else:
+            settings.local_llm.model = os.environ["IA_LOCAL_MODEL"]
     return settings

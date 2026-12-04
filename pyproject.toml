@@ -11,6 +11,7 @@ dependencies = [
     "browser-use>=1.0.9",
     "httpx>=0.28.1",
     "keyring>=25.7.0",
+    "mlx-lm>=0.32.2",
     "ollama>=0.6.5",
     "playwright>=1.65.3",
     "pydantic>=2.14.3",
