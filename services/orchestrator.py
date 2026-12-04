@@ -330,10 +330,11 @@ class Orchestrator:
             n = len(new) if isinstance(new, list) else int(new or 0)
             total += n
             if isinstance(new, list):
+                from services.watcher import announce
+
                 for j in new[:5]:
-                    label = getattr(j, "label", None) or str(j)
                     if str(getattr(j, "source", "")).startswith("watcher"):
-                        await self.notify(f"🆕 {label}")
+                        await self.notify(announce(j))
         if total:
             self.wake()
         return total

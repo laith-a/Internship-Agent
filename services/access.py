@@ -54,8 +54,10 @@ class RateLimiter:
 
 
 class RobotsPolicy:
-    def __init__(self, cfg: RateLimitSettings, ttl_s: float = 6 * 3600):
+    def __init__(self, cfg: RateLimitSettings, ttl_s: float = 6 * 3600,
+                 transport: httpx.AsyncBaseTransport | None = None):
         self.cfg = cfg
+        self.transport = transport
         self.ttl_s = ttl_s
         self._cache: dict[str, tuple[float, RobotFileParser | None]] = {}
 
@@ -67,7 +69,7 @@ class RobotsPolicy:
             return hit[1]
         parser: RobotFileParser | None = RobotFileParser()
         try:
-            async with httpx.AsyncClient(timeout=10, follow_redirects=True,
+            async with httpx.AsyncClient(timeout=10, follow_redirects=True, transport=self.transport,
                                          headers={"User-Agent": self.cfg.user_agent}) as client:
                 r = await client.get(origin + "/robots.txt")
             if r.status_code in (401, 403):
