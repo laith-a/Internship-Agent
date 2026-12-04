@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Job Application for Software Engineer Intern at Acme</title>
+<style>
+  body { font-family: sans-serif; max-width: 860px; margin: 0 auto; }
+  .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); opacity: 0; }
+  .select__control { border: 1px solid #999; display: flex; min-height: 34px; }
+  .select__value-container { flex: 1; position: relative; padding: 4px; }
+  .select__input { border: 0; outline: 0; width: 100%; min-width: 120px; }
+  .select__placeholder, .select__single-value { position: absolute; color: #777; pointer-events: none; }
+  .select__menu { border: 1px solid #999; background: #fff; }
+  .select__option { padding: 4px; cursor: pointer; }
+  .field-wrapper { margin: 12px 0; }
+</style></head>
+<body>
+<!-- Mock of a job-boards.greenhouse.io posting. Structure imitates the new (2024+) Remix boards:
+     description + "Apply" scroll button, then #application-form with react-select comboboxes,
+     a hidden resume file input behind an "Attach" button and question_XXXX custom questions. -->
+<div class="job__header">
+  <h1 class="section-header">Software Engineer Intern</h1>
+  <div class="job__location">Austin, TX</div>
+  <button type="button" class="btn btn--pill" onclick="document.getElementById('application-form').scrollIntoView()">Apply</button>
+</div>
+<div class="job__description body"><p>Join Acme's platform team for summer 2027.</p></div>
+
+<div class="application--container">
+<h2 class="section-header">Apply for this job</h2>
+<form id="application-form" class="application--form" method="post" action="/greenhouse/submit" enctype="application/x-www-form-urlencoded">
+  <div class="field-wrapper"><label id="first_name-label" for="first_name" class="label">First Name<span class="required">*</span></label>
+    <input id="first_name" name="first_name" type="text" class="input" aria-required="true" autocomplete="given-name"></div>
+  <div class="field-wrapper"><label id="last_name-label" for="last_name" class="label">Last Name<span class="required">*</span></label>
+    <input id="last_name" name="last_name" type="text" class="input" aria-required="true" autocomplete="family-name"></div>
+  <div class="field-wrapper"><label id="email-label" for="email" class="label">Email<span class="required">*</span></label>
+    <input id="email" name="email" type="text" class="input" aria-required="true" autocomplete="email"></div>
+  <div class="field-wrapper"><label id="phone-label" for="phone" class="label">Phone</label>
+    <input id="phone" name="phone" type="tel" class="input" autocomplete="tel"></div>
+
+  <div class="field-wrapper file-upload" role="group" aria-labelledby="upload-label-resume">
+    <div id="upload-label-resume" class="label upload-label">Resume/CV<span class="required">*</span></div>
+    <div class="file-upload__wrapper">
+      <button type="button" class="btn btn--pill" onclick="document.getElementById('resume').click()">Attach</button>
+      <button type="button" class="btn btn--pill">Dropbox</button>
+      <button type="button" class="btn btn--pill">Enter manually</button>
+      <label for="resume" class="visually-hidden">Resume/CV*</label>
+      <input id="resume" name="resume" type="file" class="visually-hidden" accept=".pdf,.doc,.docx,.txt,.rtf" aria-required="true">
+      <p class="file-upload__filename" id="resume-filename"></p>
+    </div>
+  </div>
+  <div class="field-wrapper file-upload" role="group" aria-labelledby="upload-label-cover_letter">
+    <div id="upload-label-cover_letter" class="label upload-label">Cover Letter</div>
+    <button type="button" class="btn btn--pill" onclick="document.getElementById('cover_letter').click()">Attach</button>
+    <label for="cover_letter" class="visually-hidden">Cover Letter</label>
+    <input id="cover_letter" name="cover_letter" type="file" class="visually-hidden">
+  </div>
+
+  <div class="field-wrapper"><label id="question_30001-label" for="question_30001" class="label">LinkedIn Profile</label>
+    <input id="question_30001" name="question_30001" type="text" class="input"></div>
+
+  <div class="field-wrapper select" data-select>
+    <label id="question_30002-label" for="question_30002" class="label select__label">Are you legally authorized to work in the United States?<span class="required">*</span></label>
+    <div class="select-shell">
+      <div class="select__control"><div class="select__value-container">
+        <div class="select__placeholder">Select...</div><div class="select__single-value" hidden></div>
+        <input class="select__input" id="question_30002" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false"
+               aria-haspopup="true" aria-required="true" aria-labelledby="question_30002-label" autocomplete="off" value="">
+      </div><div class="select__indicators"><span>&#9662;</span></div></div>
+      <div class="select__menu" role="listbox" hidden>
+        <div class="select__option" role="option">Yes</div><div class="select__option" role="option">No</div></div>
+    </div>
+    <input type="hidden" name="question_30002" value="">
+  </div>
+
+  <div class="field-wrapper select" data-select>
+    <label id="question_30003-label" for="question_30003" class="label select__label">Will you now or in the future require sponsorship for employment visa status?<span class="required">*</span></label>
+    <div class="select-shell">
+      <div class="select__control"><div class="select__value-container">
+        <div class="select__placeholder">Select...</div><div class="select__single-value" hidden></div>
+        <input class="select__input" id="question_30003" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false"
+               aria-haspopup="true" aria-required="true" aria-labelledby="question_30003-label" autocomplete="off" value="">
+      </div><div class="select__indicators"><span>&#9662;</span></div></div>
+      <div class="select__menu" role="listbox" hidden>
+        <div class="select__option" role="option">Yes</div><div class="select__option" role="option">No</div></div>
+    </div>
+    <input type="hidden" name="question_30003" value="">
+  </div>
+
+  <div class="field-wrapper select" data-select>
+    <label id="question_30004-label" for="question_30004" class="label select__label">Which office would you prefer?<span class="required">*</span></label>
+    <div class="select-shell">
+      <div class="select__control"><div class="select__value-container">
+        <div class="select__placeholder">Select...</div><div class="select__single-value" hidden></div>
+        <input class="select__input" id="question_30004" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false"
+               aria-haspopup="true" aria-required="true" aria-labelledby="question_30004-label" autocomplete="off" value="">
+      </div><div class="select__indicators"><span>&#9662;</span></div></div>
+      <div class="select__menu" role="listbox" hidden>
+        <div class="select__option" role="option">Austin</div><div class="select__option" role="option">New York</div>
+        <div class="select__option" role="option">Remote</div></div>
+    </div>
+    <input type="hidden" name="question_30004" value="">
+  </div>
+
+  <div class="field-wrapper"><label id="question_30005-label" for="question_30005" class="label">Anything else you would like to share?</label>
+    <textarea id="question_30005" name="question_30005" class="input"></textarea></div>
+
+  <div id="demographic-section" class="eeoc__container">
+    <h3>Voluntary Self-Identification</h3>
+    <div class="field-wrapper select" data-select>
+      <label id="gender-label" for="gender" class="label select__label">Gender</label>
+      <div class="select-shell">
+        <div class="select__control"><div class="select__value-container">
+          <div class="select__placeholder">Select...</div><div class="select__single-value" hidden></div>
+          <input class="select__input" id="gender" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false"
+                 aria-haspopup="true" aria-labelledby="gender-label" autocomplete="off" value="">
+        </div></div>
+        <div class="select__menu" role="listbox" hidden>
+          <div class="select__option" role="option">Male</div><div class="select__option" role="option">Female</div>
+          <div class="select__option" role="option">Decline To Self Identify</div></div>
+      </div>
+      <input type="hidden" name="gender" value="">
+    </div>
+    <div class="field-wrapper select" data-select>
+      <label id="veteran_status-label" for="veteran_status" class="label select__label">Veteran Status</label>
+      <div class="select-shell">
+        <div class="select__control"><div class="select__value-container">
+          <div class="select__placeholder">Select...</div><div class="select__single-value" hidden></div>
+          <input class="select__input" id="veteran_status" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false"
+                 aria-haspopup="true" aria-labelledby="veteran_status-label" autocomplete="off" value="">
+        </div></div>
+        <div class="select__menu" role="listbox" hidden>
+          <div class="select__option" role="option">I am not a protected veteran</div>
+          <div class="select__option" role="option">I identify as one or more of the classifications of a protected veteran</div>
+          <div class="select__option" role="option">I don't wish to answer</div></div>
+      </div>
+      <input type="hidden" name="veteran_status" value="">
+    </div>
+  </div>
+
+  <div class="application--submit"><button type="submit" class="btn btn--pill">Submit application</button></div>
+</form>
+</div>
+
+<script>
+// Minimal react-select imitation: options exist in the DOM only while the menu is open (we use
+// `hidden`), typing filters, mousedown on an option selects it (react-select prevents blur).
+document.querySelectorAll('[data-select]').forEach((wrap) => {
+  const input = wrap.querySelector('.select__input');
+  const menu = wrap.querySelector('.select__menu');
+  const ph = wrap.querySelector('.select__placeholder');
+  const sv = wrap.querySelector('.select__single-value');
+  const hidden = wrap.querySelector('input[type=hidden]');
+  const open = () => { menu.hidden = false; input.setAttribute('aria-expanded', 'true'); filter(); };
+  const close = () => { menu.hidden = true; input.setAttribute('aria-expanded', 'false'); };
+  const filter = () => {
+    const q = input.value.trim().toLowerCase();
+    menu.querySelectorAll('[role=option]').forEach((o) => { o.hidden = q && !o.textContent.toLowerCase().includes(q); });
+    ph.hidden = !!input.value || !!hidden.value;
+  };
+  input.addEventListener('focus', open);
+  input.addEventListener('mousedown', open);
+  input.addEventListener('input', () => { open(); filter(); });
+  input.addEventListener('blur', close);
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') close();
+    if (e.key === 'Enter') { e.preventDefault(); const o = [...menu.querySelectorAll('[role=option]')].find((x) => !x.hidden); if (o && !menu.hidden) choose(o); }
+  });
+  const choose = (o) => {
+    hidden.value = o.textContent.trim(); sv.textContent = hidden.value; sv.hidden = false; ph.hidden = true;
+    input.value = ''; close();
+  };
+  menu.querySelectorAll('[role=option]').forEach((o) => {
+    o.addEventListener('mousedown', (e) => { e.preventDefault(); choose(o); });
+  });
+});
+document.getElementById('resume').addEventListener('change', (e) => {
+  document.getElementById('resume-filename').textContent = e.target.files.length ? e.target.files[0].name : '';
+});
+</script>
+</body></html>

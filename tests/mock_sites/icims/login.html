@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Login</title></head>
+<body class="iCIMS_LoginPage">
+<!-- iCIMS email gate: email first; existing accounts are then asked for a password. -->
+<form id="enterEmailForm" class="iCIMS_Forms" onsubmit="return gate(event)">
+  <h2>Please Enter Your Information</h2>
+  <div class="iCIMS_TableRow"><label for="email">Email Address<span class="iCIMS_RequiredField">*</span></label>
+    <input type="email" id="email" name="loginName" required></div>
+  <div class="iCIMS_TableRow"><input type="checkbox" id="accept_gdpr" name="accept_gdpr" required>
+    <label for="accept_gdpr">I have read and accept the privacy policy<span class="iCIMS_RequiredField">*</span></label></div>
+  <input type="submit" id="enterEmailSubmitButton" class="iCIMS_PrimaryButton" value="Next">
+</form>
+<form id="passwordForm" class="iCIMS_Forms" style="display:none" onsubmit="return login(event)">
+  <p>An account already exists for this email address. Please enter your password.</p>
+  <label for="password">Password<span class="iCIMS_RequiredField">*</span></label>
+  <input type="password" id="password" name="password">
+  <button type="submit" id="loginSubmit" class="iCIMS_PrimaryButton">Log In</button>
+</form>
+<script>
+const params = new URLSearchParams(location.search);
+function gate(e) {
+  e.preventDefault();  // never a real POST
+  if (params.get('existing') === '1') {
+    document.getElementById('enterEmailForm').style.display = 'none';
+    document.getElementById('passwordForm').style.display = '';
+  } else {
+    location.href = 'apply.html?in_iframe=1';
+  }
+  return false;
+}
+function login(e) {
+  e.preventDefault();
+  if (document.getElementById('password').value) location.href = 'apply.html?in_iframe=1';
+  return false;
+}
+</script>
+</body></html>

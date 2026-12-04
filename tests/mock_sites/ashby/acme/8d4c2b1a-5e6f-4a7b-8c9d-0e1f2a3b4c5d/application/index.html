@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Software Engineer Intern @ Acme</title>
+<style>
+  .ashby-application-form-field-entry { margin: 14px 0; }
+  ._required_q1w2e::after { content: "*"; color: #c00; }
+  ._yesno_k9 button { padding: 6px 18px; }
+  ._yesno_k9 button._active_k9 { background: #333; color: #fff; }
+  .file-hidden { display: none; }
+</style></head>
+<body>
+<!-- Mock of the Ashby application tab: system fields, a hidden resume input behind "Upload File",
+     Yes/No questions rendered as two buttons (no input element), and "Submit Application". -->
+<div id="root">
+<nav role="tablist"><a role="tab" href="../">Overview</a><a role="tab" aria-selected="true" href="./">Application</a></nav>
+<form class="ashby-application-form-container" onsubmit="event.preventDefault()">
+  <div class="ashby-application-form-field-entry">
+    <label class="ashby-application-form-question-title _required_q1w2e" for="_systemfield_name">Name</label>
+    <input id="_systemfield_name" name="_systemfield_name" type="text" required placeholder="Type here...">
+  </div>
+  <div class="ashby-application-form-field-entry">
+    <label class="ashby-application-form-question-title _required_q1w2e" for="_systemfield_email">Email</label>
+    <input id="_systemfield_email" name="_systemfield_email" type="email" required placeholder="hello@example.com...">
+  </div>
+  <div class="ashby-application-form-field-entry">
+    <label class="ashby-application-form-question-title _required_q1w2e" for="_systemfield_resume">Resume</label>
+    <div class="_container_fileUpload"><button type="button" onclick="document.getElementById('_systemfield_resume').click()">Upload File</button>
+      <span>or drag and drop here</span>
+      <input id="_systemfield_resume" name="_systemfield_resume" type="file" class="file-hidden" required></div>
+  </div>
+  <div class="ashby-application-form-field-entry">
+    <label class="ashby-application-form-question-title" for="b2f1">Phone Number</label>
+    <input id="b2f1" name="b2f1" type="tel">
+  </div>
+  <div class="ashby-application-form-field-entry">
+    <label class="ashby-application-form-question-title" for="c3e2">LinkedIn Profile</label>
+    <input id="c3e2" name="c3e2" type="text">
+  </div>
+  <div class="ashby-application-form-field-entry">
+    <label class="ashby-application-form-question-title _required_q1w2e">Are you legally authorized to work in the United States?</label>
+    <div class="_yesno_k9" data-name="d4a1"><button type="button">Yes</button><button type="button">No</button></div>
+  </div>
+  <div class="ashby-application-form-field-entry">
+    <label class="ashby-application-form-question-title _required_q1w2e">Will you now or in the future require visa sponsorship?</label>
+    <div class="_yesno_k9" data-name="e5b2"><button type="button">Yes</button><button type="button">No</button></div>
+  </div>
+  <div class="ashby-application-form-field-entry">
+    <label class="ashby-application-form-question-title _required_q1w2e">Have you participated in a hackathon?</label>
+    <div class="_yesno_k9" data-name="f6c3"><button type="button">Yes</button><button type="button">No</button></div>
+  </div>
+  <button type="submit" class="ashby-application-form-submit-button" id="submit">Submit Application</button>
+</form>
+</div>
+<script>
+const answers = {};
+document.querySelectorAll('._yesno_k9').forEach((g) => {
+  g.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => {
+    g.querySelectorAll('button').forEach((x) => { x.classList.remove('_active_k9'); x.setAttribute('aria-pressed', 'false'); });
+    b.classList.add('_active_k9'); b.setAttribute('aria-pressed', 'true'); answers[g.dataset.name] = b.textContent;
+  }));
+});
+document.getElementById('submit').addEventListener('click', () => {
+  const body = new URLSearchParams();
+  document.querySelectorAll('input[type=text],input[type=email],input[type=tel]').forEach((i) => body.append(i.name, i.value));
+  Object.entries(answers).forEach(([k, v]) => body.append(k, v));
+  fetch('/ashby/submit', { method: 'POST', body }).then(() => {
+    document.getElementById('root').innerHTML = '<h2>Thank you for applying!</h2><p>Your application was successfully submitted.</p>';
+  });
+});
+</script>
+</body></html>

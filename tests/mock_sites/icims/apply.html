@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Candidate Profile</title>
+<style>.iCIMS_TableRow { margin: 8px 0; }</style></head>
+<body class="iCIMS_ProfilePage">
+<form id="cp_form" class="iCIMS_Forms" method="post" action="/icims/submit">
+  <h2>Candidate Profile</h2>
+  <div class="iCIMS_TableRow"><label for="firstName">First Name<span class="iCIMS_RequiredField">*</span></label>
+    <input type="text" id="firstName" name="PersonProfileFields.FirstName" required></div>
+  <div class="iCIMS_TableRow"><label for="lastName">Last Name<span class="iCIMS_RequiredField">*</span></label>
+    <input type="text" id="lastName" name="PersonProfileFields.LastName" required></div>
+  <div class="iCIMS_TableRow"><label for="emailAddr">Email<span class="iCIMS_RequiredField">*</span></label>
+    <input type="email" id="emailAddr" name="PersonProfileFields.Email" required></div>
+  <div class="iCIMS_TableRow"><label for="phone">Phone Number<span class="iCIMS_RequiredField">*</span></label>
+    <input type="tel" id="phone" name="PersonProfileFields.PhoneNumber" required></div>
+  <div class="iCIMS_TableRow"><label for="city">City</label><input type="text" id="city" name="PersonProfileFields.City"></div>
+  <div class="iCIMS_TableRow"><label for="state">State/Province</label>
+    <select id="state" name="PersonProfileFields.State"><option value="">(Select)</option><option>CA - California</option><option>NY - New York</option><option>TX - Texas</option></select></div>
+  <div class="iCIMS_TableRow"><label for="resume">Upload your resume<span class="iCIMS_RequiredField">*</span></label>
+    <input type="file" id="resume" name="resume_upload" required></div>
+  <h3>Questions</h3>
+  <div class="iCIMS_TableRow"><label for="q_auth">Are you legally authorized to work in the United States?<span class="iCIMS_RequiredField">*</span></label>
+    <select id="q_auth" name="rcf_auth" required><option value="">(Select)</option><option>Yes</option><option>No</option></select></div>
+  <div class="iCIMS_TableRow"><label for="q_spon">Will you now or in the future require visa sponsorship?<span class="iCIMS_RequiredField">*</span></label>
+    <select id="q_spon" name="rcf_spon" required><option value="">(Select)</option><option>Yes</option><option>No</option></select></div>
+  <div class="iCIMS_TableRow"><label for="q_dl">Do you have a valid driver's license?<span class="iCIMS_RequiredField">*</span></label>
+    <select id="q_dl" name="rcf_dl" required><option value="">(Select)</option><option>Yes</option><option>No</option></select></div>
+  <input type="submit" class="iCIMS_PrimaryButton" id="cp_submit" value="Submit Application">
+</form>
+</body></html>

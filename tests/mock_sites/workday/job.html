@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en-US"><head><meta charset="utf-8"><title>Software Engineer Intern - Acme Careers</title>
+<style>
+  body { font-family: sans-serif; max-width: 900px; margin: 0 auto; }
+  [data-automation-id^="formField"] { margin: 10px 0; }
+  button[aria-haspopup="listbox"] { min-width: 220px; text-align: left; }
+  #popup { position: fixed; top: 80px; right: 40px; background: #fff; border: 1px solid #888; min-width: 260px; z-index: 10; }
+  #popup [role=option] { padding: 6px; cursor: pointer; }
+  #applyModal { position: fixed; top: 30%; left: 30%; background: #fff; border: 2px solid #333; padding: 20px; }
+  .hidden { display: none !important; }
+</style></head>
+<body>
+<!-- Mock of a {tenant}.wd5.myworkdayjobs.com posting (single-page app). Imitates Workday's flow and
+     data-automation-id hooks: Apply (adventureButton) -> modal (applyManually) -> Create Account /
+     Sign In gate -> My Information -> My Experience -> Application Questions -> Voluntary Disclosures
+     -> Self Identify -> Review (Submit). Dropdowns are <button aria-haspopup="listbox"> whose
+     role=option items only exist in a popup while open. -->
+<div id="root">
+<section id="jobPage" data-automation-id="jobPostingPage">
+  <h2 data-automation-id="jobPostingHeader">Software Engineer Intern</h2>
+  <div data-automation-id="locations">Austin, TX</div>
+  <a role="button" href="#" data-automation-id="adventureButton" onclick="event.preventDefault(); show('applyModal')">Apply</a>
+  <div data-automation-id="jobPostingDescription"><p>Join Acme's cloud platform team for Summer 2027.</p></div>
+</section>
+
+<div id="applyModal" role="dialog" aria-label="Start Your Application" class="hidden">
+  <h2>Start Your Application</h2>
+  <a role="button" href="#" data-automation-id="autofillWithResume" onclick="event.preventDefault()">Autofill with Resume</a>
+  <a role="button" href="#" data-automation-id="applyManually" onclick="event.preventDefault(); goAccount()">Apply Manually</a>
+  <a role="button" href="#" data-automation-id="useMyLastApplication" onclick="event.preventDefault()">Use My Last Application</a>
+</div>
+
+<section id="createAccount" data-automation-id="createAccountPage" class="hidden">
+  <h2>Create Account</h2>
+  <div>Already have an account? <button type="button" data-automation-id="signInLink" onclick="hide('createAccount'); show('signIn')">Sign In</button></div>
+  <label for="ca-email">Email Address*</label><input id="ca-email" type="text" data-automation-id="email">
+  <label for="ca-pw">Password*</label><input id="ca-pw" type="password" data-automation-id="password">
+  <label for="ca-pw2">Verify New Password*</label><input id="ca-pw2" type="password" data-automation-id="verifyPassword">
+  <button type="button" data-automation-id="createAccountSubmitButton" onclick="window.__accountCreated = true">Create Account</button>
+</section>
+
+<section id="signIn" data-automation-id="signInContent" class="hidden">
+  <h2>Sign In</h2>
+  <form id="signInForm">
+    <label for="si-email">Email Address*</label><input id="si-email" type="text" data-automation-id="email">
+    <label for="si-pw">Password*</label><input id="si-pw" type="password" data-automation-id="password">
+    <button type="submit" data-automation-id="signInSubmitButton">Sign In</button>
+  </form>
+  <button type="button" data-automation-id="createAccountLink" onclick="hide('signIn'); show('createAccount')">Create Account</button>
+</section>
+
+<section id="app" class="hidden">
+  <ol data-automation-id="progressBar">
+    <li>My Information</li><li>My Experience</li><li>Application Questions</li><li>Voluntary Disclosures</li><li>Self Identify</li><li>Review</li>
+  </ol>
+  <h2 data-automation-id="pageHeader" id="pageHeader">My Information</h2>
+  <div data-automation-id="errorMessage" role="alert" id="errorBanner" class="hidden">Errors Found</div>
+
+  <div class="step" data-title="My Information" data-automation-id="contactInformationPage">
+    <fieldset data-automation-id="previousWorker" aria-required="true">
+      <legend>Have you previously worked for Acme?<abbr title="required">*</abbr></legend>
+      <input type="radio" id="pw-yes" name="candidateIsPreviousWorker" value="true"><label for="pw-yes">Yes</label>
+      <input type="radio" id="pw-no" name="candidateIsPreviousWorker" value="false"><label for="pw-no">No</label>
+    </fieldset>
+    <div data-automation-id="formField-countryDropdown"><label for="input-1">Country<abbr title="required">*</abbr></label>
+      <button type="button" id="input-1" aria-haspopup="listbox" aria-required="true" data-automation-id="countryDropdown"
+              data-options="United States of America|Canada|Mexico" value="">Select One</button></div>
+    <div data-automation-id="formField-legalNameSection_firstName"><label for="input-2">First Name<abbr title="required">*</abbr></label>
+      <input type="text" id="input-2" data-automation-id="legalNameSection_firstName" aria-required="true"></div>
+    <div data-automation-id="formField-legalNameSection_lastName"><label for="input-3">Last Name<abbr title="required">*</abbr></label>
+      <input type="text" id="input-3" data-automation-id="legalNameSection_lastName" aria-required="true"></div>
+    <div data-automation-id="formField-addressSection_addressLine1"><label for="input-4">Address Line 1</label>
+      <input type="text" id="input-4" data-automation-id="addressSection_addressLine1"></div>
+    <div data-automation-id="formField-addressSection_city"><label for="input-5">City<abbr title="required">*</abbr></label>
+      <input type="text" id="input-5" data-automation-id="addressSection_city" aria-required="true"></div>
+    <div data-automation-id="formField-addressSection_countryRegion"><label for="input-6">State<abbr title="required">*</abbr></label>
+      <button type="button" id="input-6" aria-haspopup="listbox" aria-required="true" data-automation-id="addressSection_countryRegion"
+              data-options="California|New York|Texas|Washington" value="">Select One</button></div>
+    <div data-automation-id="formField-addressSection_postalCode"><label for="input-7">Postal Code</label>
+      <input type="text" id="input-7" data-automation-id="addressSection_postalCode"></div>
+    <div data-automation-id="formField-email"><label for="input-8">Email<abbr title="required">*</abbr></label>
+      <input type="text" id="input-8" data-automation-id="email" aria-required="true"></div>
+    <div data-automation-id="formField-phone-device-type"><label for="input-9">Phone Device Type<abbr title="required">*</abbr></label>
+      <button type="button" id="input-9" aria-haspopup="listbox" aria-required="true" data-automation-id="phone-device-type"
+              data-options="Home|Mobile|Work" value="">Select One</button></div>
+    <div data-automation-id="formField-phone-number"><label for="input-10">Phone Number<abbr title="required">*</abbr></label>
+      <input type="tel" id="input-10" data-automation-id="phone-number" aria-required="true"></div>
+  </div>
+
+  <div class="step hidden" data-title="My Experience" data-automation-id="myExperiencePage">
+    <div role="group" data-automation-id="educationSection"><h3>Education 1</h3>
+      <div data-automation-id="formField-school"><label for="input-11">School or University<abbr title="required">*</abbr></label>
+        <input type="text" id="input-11" data-automation-id="school" aria-required="true"></div>
+      <div data-automation-id="formField-degree"><label for="input-12">Degree<abbr title="required">*</abbr></label>
+        <button type="button" id="input-12" aria-haspopup="listbox" aria-required="true" data-automation-id="degree"
+                data-options="High School Diploma|Associate's Degree|Bachelor of Science (BS)|Master of Science (MS)" value="">Select One</button></div>
+    </div>
+    <div role="group" data-automation-id="resumeSection"><h3>Resume/CV</h3>
+      <div data-automation-id="file-upload-drop-zone"><p>Drop file here</p>
+        <button type="button" data-automation-id="select-files" onclick="document.getElementById('wd-file').click()">Select files</button>
+        <input type="file" id="wd-file" data-automation-id="file-upload-input-ref" style="display:none" multiple></div>
+      <div data-automation-id="file-upload-successful" id="fileName"></div>
+    </div>
+    <div role="group" data-automation-id="websiteSection"><h3>Social Network URLs</h3>
+      <div data-automation-id="formField-linkedinQuestion"><label for="input-13">LinkedIn</label>
+        <input type="text" id="input-13" data-automation-id="linkedinQuestion"></div>
+    </div>
+  </div>
+
+  <div class="step hidden" data-title="Application Questions" data-automation-id="primaryQuestionnairePage">
+    <div data-automation-id="formField-q1"><label for="input-14">Are you legally authorized to work in the country in which this job is located?<abbr title="required">*</abbr></label>
+      <button type="button" id="input-14" aria-haspopup="listbox" aria-required="true" data-options="Yes|No" value="">Select One</button></div>
+    <div data-automation-id="formField-q2"><label for="input-15">Will you now or in the future require sponsorship for employment visa status (e.g. H-1B)?<abbr title="required">*</abbr></label>
+      <button type="button" id="input-15" aria-haspopup="listbox" aria-required="true" data-options="Yes|No" value="">Select One</button></div>
+    <div data-automation-id="formField-q3"><label for="input-16">Are you at least 18 years of age?<abbr title="required">*</abbr></label>
+      <button type="button" id="input-16" aria-haspopup="listbox" aria-required="true" data-options="Yes|No" value="">Select One</button></div>
+  </div>
+
+  <div class="step hidden" data-title="Voluntary Disclosures" data-automation-id="voluntaryDisclosuresPage">
+    <div data-automation-id="formField-gender"><label for="input-17">Gender</label>
+      <button type="button" id="input-17" aria-haspopup="listbox" data-automation-id="gender"
+              data-options="Male|Female|I do not wish to self-identify" value="">Select One</button></div>
+    <div data-automation-id="formField-veteranStatus"><label for="input-18">Veteran Status</label>
+      <button type="button" id="input-18" aria-haspopup="listbox" data-automation-id="veteranStatus"
+              data-options="I am not a protected veteran|I identify as one or more of the classifications of protected veteran|I do not wish to self-identify" value="">Select One</button></div>
+    <div data-automation-id="formField-agreementCheckbox">
+      <input type="checkbox" id="input-19" data-automation-id="agreementCheckbox" aria-required="true">
+      <label for="input-19">Yes, I have read and consent to the terms and conditions<abbr title="required">*</abbr></label></div>
+  </div>
+
+  <div class="step hidden" data-title="Self Identify" data-automation-id="selfIdentificationPage">
+    <p>Voluntary Self-Identification of Disability (Form CC-305)</p>
+    <div data-automation-id="formField-name"><label for="input-20">Name<abbr title="required">*</abbr></label>
+      <input type="text" id="input-20" data-automation-id="name" aria-required="true"></div>
+    <fieldset data-automation-id="disabilityStatus"><legend>Please check one of the boxes below: Disability Status</legend>
+      <input type="checkbox" id="ds-1" name="disabilityStatus"><label for="ds-1">Yes, I have a disability, or have had one in the past</label>
+      <input type="checkbox" id="ds-2" name="disabilityStatus"><label for="ds-2">No, I do not have a disability and have not had one in the past</label>
+      <input type="checkbox" id="ds-3" name="disabilityStatus"><label for="ds-3">I do not want to answer</label>
+    </fieldset>
+  </div>
+
+  <div class="step hidden" data-title="Review" data-automation-id="reviewPage">
+    <p>Review your application before submitting.</p><div id="reviewSummary"></div>
+  </div>
+
+  <div data-automation-id="pageFooter">
+    <button type="button" data-automation-id="pageFooterBackButton" onclick="back()">Back</button>
+    <button type="button" data-automation-id="bottom-navigation-next-button" id="nextBtn" onclick="next()">Save and Continue</button>
+  </div>
+</section>
+<div id="popup" role="listbox" data-automation-id="activeListContainer" class="hidden"></div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const show = (id) => $(id).classList.remove('hidden');
+const hide = (id) => $(id).classList.add('hidden');
+const steps = [...document.querySelectorAll('.step')];
+let cur = 0, opener = null;
+function goAccount() { hide('applyModal'); hide('jobPage'); show('createAccount'); }
+$('signInForm').addEventListener('submit', (e) => {
+  e.preventDefault();  // never a real POST
+  const em = $('si-email').value, pw = $('si-pw').value;
+  if (!em || !pw) return;
+  window.__signedInAs = em;
+  hide('signIn'); show('app'); render();
+});
+function render() {
+  steps.forEach((s, i) => s.classList.toggle('hidden', i !== cur));
+  $('pageHeader').textContent = steps[cur].dataset.title;
+  $('nextBtn').textContent = cur === steps.length - 1 ? 'Submit' : 'Save and Continue';
+  hide('errorBanner');
+  if (cur === steps.length - 1) {
+    $('reviewSummary').textContent = [...document.querySelectorAll('.step input[type=text], .step input[type=tel], .step button[aria-haspopup]')]
+      .map((e) => e.value || '').filter(Boolean).join(' / ');
+  }
+}
+function missing(step) {
+  const bad = [];
+  step.querySelectorAll('[aria-required=true]').forEach((el) => {
+    if (el.tagName === 'FIELDSET') { if (!el.querySelector('input:checked')) bad.push(el); }
+    else if (el.type === 'checkbox') { if (!el.checked) bad.push(el); }
+    else if (!el.value) bad.push(el);
+  });
+  if (step.dataset.title === 'My Experience' && !$('wd-file').files.length) bad.push($('wd-file'));
+  return bad;
+}
+function next() {
+  if (cur === steps.length - 1) {
+    fetch('/workday/submit', { method: 'POST', body: $('reviewSummary').textContent }).then(() => {
+      $('app').innerHTML = '<h2>Application Submitted</h2><p>Thank you for applying!</p>';
+    });
+    return;
+  }
+  if (missing(steps[cur]).length) { show('errorBanner'); return; }
+  cur += 1; render();
+}
+function back() { if (cur > 0) { cur -= 1; render(); } }
+// Listbox dropdowns: options exist only in the popup while it is open.
+document.querySelectorAll('button[aria-haspopup=listbox]').forEach((b) => {
+  b.addEventListener('click', () => {
+    opener = b; const pop = $('popup'); pop.innerHTML = '';
+    b.dataset.options.split('|').forEach((t) => {
+      const o = document.createElement('div'); o.setAttribute('role', 'option'); o.setAttribute('data-automation-label', t);
+      o.innerHTML = '<div>' + t + '</div>';
+      o.addEventListener('click', () => { b.value = t; b.textContent = t; b.setAttribute('aria-expanded', 'false'); hide('popup'); });
+      pop.appendChild(o);
+    });
+    b.setAttribute('aria-expanded', 'true'); show('popup');
+  });
+});
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { hide('popup'); if (opener) opener.setAttribute('aria-expanded', 'false'); } });
+$('wd-file').addEventListener('change', (e) => { $('fileName').textContent = e.target.files.length ? e.target.files[0].name : ''; });
+</script>
+</body></html>

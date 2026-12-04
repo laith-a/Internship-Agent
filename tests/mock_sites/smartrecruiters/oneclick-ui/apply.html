@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Apply | Acme</title></head>
+<body>
+<!-- Mock of the SmartRecruiters one-click apply form (oneclick-ui). Every control is a custom element
+     with an OPEN shadow root that holds the native input and its label, like the spl-* design-system
+     components. The real tag names/attributes must be validated on live pages. -->
+<oc-root>
+  <h1>Software Engineer Intern</h1>
+  <form id="oc-form" onsubmit="event.preventDefault()">
+    <section><h2>Personal information</h2>
+      <spl-input name="firstName" label="First name" required></spl-input>
+      <spl-input name="lastName" label="Last name" required></spl-input>
+      <spl-input name="email" label="Email" type="email" required></spl-input>
+      <spl-input name="confirmEmail" label="Confirm your email" type="email" required></spl-input>
+      <spl-phone-field name="phoneNumber" label="Phone number" required></spl-phone-field>
+    </section>
+    <section><h2>Experience</h2>
+      <spl-dropzone name="resume" label="Resume" required></spl-dropzone>
+    </section>
+    <section><h2>Profiles</h2>
+      <spl-input name="linkedin" label="LinkedIn profile"></spl-input>
+      <spl-input name="website" label="Website"></spl-input>
+    </section>
+    <section><h2>Screening questions</h2>
+      <spl-radio-group name="q_auth" label="Are you legally authorized to work in the United States?" options="Yes|No" required></spl-radio-group>
+      <spl-select name="q_spon" label="Will you now or in the future require visa sponsorship?" options="Yes|No" required></spl-select>
+      <spl-textarea name="q_why" label="Why do you want to join Acme?" required></spl-textarea>
+    </section>
+    <spl-button id="submitBtn" type="submit">Submit</spl-button>
+  </form>
+</oc-root>
+<script>
+const field = (host, inner) => {
+  const root = host.attachShadow({ mode: 'open' });
+  const req = host.hasAttribute('required');
+  root.innerHTML = `<style>:host{display:block;margin:10px 0} .hidden{display:none}</style>` + inner(req);
+  return root;
+};
+const star = (req) => (req ? '<span aria-hidden="true">*</span>' : '');
+customElements.define('spl-input', class extends HTMLElement {
+  connectedCallback() {
+    const r = field(this, (req) => `<label for="i">${this.getAttribute('label')}${star(req)}</label>
+      <input id="i" name="${this.getAttribute('name')}" type="${this.getAttribute('type') || 'text'}" ${req ? 'required' : ''}>`);
+    this.input = r.querySelector('input');
+  }
+  get value() { return this.input.value; }
+});
+customElements.define('spl-textarea', class extends HTMLElement {
+  connectedCallback() {
+    const r = field(this, (req) => `<label for="t">${this.getAttribute('label')}${star(req)}</label>
+      <textarea id="t" name="${this.getAttribute('name')}" ${req ? 'required' : ''}></textarea>`);
+    this.input = r.querySelector('textarea');
+  }
+  get value() { return this.input.value; }
+});
+customElements.define('spl-select', class extends HTMLElement {
+  connectedCallback() {
+    const opts = this.getAttribute('options').split('|').map((o) => `<option>${o}</option>`).join('');
+    const r = field(this, (req) => `<label for="s">${this.getAttribute('label')}${star(req)}</label>
+      <select id="s" name="${this.getAttribute('name')}" ${req ? 'required' : ''}><option value="">Select</option>${opts}</select>`);
+    this.input = r.querySelector('select');
+  }
+  get value() { return this.input.value; }
+});
+customElements.define('spl-radio-group', class extends HTMLElement {
+  connectedCallback() {
+    const n = this.getAttribute('name');
+    const field_ = field(this, (req) => `<fieldset><legend>${this.getAttribute('label')}${star(req)}</legend>` +
+      this.getAttribute('options').split('|').map((o, i) =>
+        `<label><input type="radio" name="${n}" value="${o}" ${req && i === 0 ? 'required' : ''}> ${o}</label>`).join('') + `</fieldset>`);
+    this.root_ = field_;
+  }
+  get value() { const c = this.root_.querySelector('input:checked'); return c ? c.value : ''; }
+});
+customElements.define('spl-phone-field', class extends HTMLElement {
+  connectedCallback() {
+    const r = field(this, (req) => `<label for="cc">Country code</label>
+      <select id="cc" name="phoneCountry"><option selected>+1 United States</option><option>+44 United Kingdom</option></select>
+      <label for="p">${this.getAttribute('label')}${star(req)}</label><input id="p" type="tel" name="${this.getAttribute('name')}" ${req ? 'required' : ''}>`);
+    this.input = r.querySelector('input');
+  }
+  get value() { return this.input.value; }
+});
+customElements.define('spl-dropzone', class extends HTMLElement {
+  connectedCallback() {
+    const r = field(this, (req) => `<div id="lbl">${this.getAttribute('label')}${star(req)}</div>
+      <button type="button" id="choose">Choose a file</button><span id="fname"></span>
+      <input id="f" type="file" class="hidden" aria-labelledby="lbl" ${req ? 'required' : ''}>`);
+    this.input = r.querySelector('input');
+    r.getElementById('choose').addEventListener('click', () => this.input.click());
+    this.input.addEventListener('change', () => { r.getElementById('fname').textContent = this.input.files[0] ? this.input.files[0].name : ''; });
+  }
+  get value() { return this.input.files[0] ? this.input.files[0].name : ''; }
+});
+customElements.define('spl-button', class extends HTMLElement {
+  connectedCallback() {
+    const r = this.attachShadow({ mode: 'open' });
+    r.innerHTML = `<button type="button" part="button">${this.textContent}</button>`;
+    r.querySelector('button').addEventListener('click', () => {
+      const body = {};
+      document.querySelectorAll('[name]').forEach((el) => { if (el.tagName.includes('-')) body[el.getAttribute('name')] = el.value; });
+      fetch('/smartrecruiters/submit', { method: 'POST', body: JSON.stringify(body) }).then(() => {
+        document.querySelector('oc-root').innerHTML = '<h2>Thank you for applying!</h2>';
+      });
+    });
+  }
+});
+</script>
+</body></html>
