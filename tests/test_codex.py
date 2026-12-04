@@ -230,3 +230,17 @@ async def test_unavailable_when_binary_missing(settings, db, profile):
     w = CodexWriter(settings, db, profile)
     assert not w.available()
     assert os.environ.get("IA_DISABLE_KEYCHAIN") == "1"
+
+
+def test_parse_reset_time_full_date_format():
+    """Exact message format seen from codex-cli 0.166 on a real usage limit."""
+    from datetime import datetime
+
+    from agents.codex import parse_reset_time
+
+    msg = ("ERROR: You’ve hit your usage limit. Upgrade to Pro (https://chatgpt.com/explore/pro), visit "
+           "https://chatgpt.com/settings/usage to purchase more credits or try again at Dec 4th, 2026 12:35 AM.")
+    base = datetime(2026, 12, 3, 22, 30).timestamp()
+    assert parse_reset_time(msg, base) == datetime(2026, 12, 4, 0, 35).timestamp() + 60
+    pm = "try again at Jan 2nd, 2027 3:05 PM"
+    assert parse_reset_time(pm, base) == datetime(2027, 1, 2, 15, 5).timestamp() + 60

@@ -87,6 +87,21 @@ def parse_reset_time(text: str, ts: float | None = None) -> float:
                 continue
         if total > 0:
             return base + total + 60
+    # "try again at Dec 4th, 2026 12:35 AM" (format seen from codex-cli 0.166)
+    m = re.search(r"try again at\s+([A-Za-z]{3,9})\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s*(\d{4})?,?\s+(\d{1,2})(?::(\d{2}))?\s*([ap]\.?m\.?)?",
+                  text, re.I)
+    if m:
+        try:
+            month = datetime.strptime(m.group(1)[:3].title(), "%b").month
+            year = int(m.group(3)) if m.group(3) else datetime.fromtimestamp(base).year
+            h, mi = int(m.group(4)), int(m.group(5) or 0)
+            if m.group(6):
+                h = h % 12 + (12 if m.group(6).lower().startswith("p") else 0)
+            t = datetime(year, month, int(m.group(2)), h, mi)
+            if t.timestamp() > base:
+                return t.timestamp() + 60
+        except ValueError:
+            pass
     m = re.search(r"try again at\s+(\d{1,2})(?::(\d{2}))?\s*([ap]\.?m\.?)?", text, re.I)
     if m:
         h, mi = int(m.group(1)), int(m.group(2) or 0)
